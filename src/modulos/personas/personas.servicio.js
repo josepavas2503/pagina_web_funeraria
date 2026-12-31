@@ -23,46 +23,68 @@ function validarPersona(datos, fechaAfiliacion) {
     };
 }
 
-// Al agregar una persona se puede cambiar el valor del mes en el mismo paso.
+// Al agregar o eliminar una persona siempre se indica el nuevo valor mensual de la póliza.
+const nuevoValor = (datos) => v.dinero(datos.valor_mes, 'El nuevo valor mensual');
+
 function agregar(socio, datos) {
     const persona = validarPersona(datos, hoy());
+    const valorMes = nuevoValor(datos);
     return transaccion(async (tx) => {
         const poliza = await polizas.obligatoria(tx, socio, { bloquear: true });
-        if (persona.titular) await repo.quitarTitular(tx, poliza.socio);
-        if (!v.vacio(datos.valor_mes)) {
-            await polizas.cambiarValorMes(tx, poliza.socio, v.dinero(datos.valor_mes, 'El valor del mes'));
-        }
-        return repo.crear(tx, poliza.socio, persona);
+        await polizas.cambiarValorMes(tx, poliza.socio, valorMes);
+        return repo.crear(tx, poliza.socio, { ...persona, titular: false });
     });
 }
 
-async function obligatoria(tx, id) {
-    const numero = v.entero(id, 'El número de la persona');
-    const encontrada = await repo.porId(tx, numero);
-    if (!encontrada) throw new ErrorNegocio('No existe esa persona.', 404);
-    await polizas.obligatoria(tx, encontrada.socio, { bloquear: true });
-    return repo.porId(tx, numero); // se relee con la póliza ya bloqueada
+// Solo se pueden cambiar estos datos. La afiliación nunca, y los 65/70 se recalculan
+// únicamente si se corrige la fecha de nacimiento.
+const EDITABLES = ['nombre', 'documento', 'fecha_nacimiento', 'fallecio', 'fecha_fallecimiento'];
+
+async function modificarEnPoliza(tx, socio, cambios) {
+    const actual = (await repo.porSocio(tx, socio)).find((p) => p.id === Number(cambios.id));
+    if (!actual) throw new ErrorNegocio('Esa persona ya no está en la póliza. Consulte de nuevo.', 409);
+    const permitidos = Object.fromEntries(EDITABLES.filter((c) => c in cambios).map((c) => [c, cambios[c]]));
+    const persona = validarPersona({ ...actual, ...permitidos }, actual.fecha_afiliacion);
+    if (persona.fecha_nacimiento === actual.fecha_nacimiento || !actual.fecha_afiliacion) {
+        persona.mayor_65 = actual.mayor_65;
+        persona.mayor_70 = actual.mayor_70;
+    }
+    return repo.modificar(tx, actual.id, persona);
 }
 
-function modificar(id, datos) {
+async function asignarTitular(tx, socio, id) {
+    const elegida = (await repo.porSocio(tx, socio)).find((p) => p.id === v.entero(id, 'El nuevo titular'));
+    if (!elegida) throw new ErrorNegocio('El nuevo titular debe ser una persona de la misma póliza.');
+    if (elegida.fallecio) throw new ErrorNegocio('Una persona fallecida no puede ser titular.', 409);
+    await repo.quitarTitular(tx, socio);
+    await repo.hacerTitular(tx, elegida.id);
+}
+
+function cambiarTitular(socio, datos) {
     return transaccion(async (tx) => {
-        const actual = await obligatoria(tx, id);
-        const persona = validarPersona(datos, actual.fecha_afiliacion);
-        if (actual.titular && !persona.titular) {
-            throw new ErrorNegocio('La póliza no puede quedar sin titular. Marque como titular a la otra persona.', 409);
-        }
-        if (persona.titular && !actual.titular) await repo.quitarTitular(tx, actual.socio);
-        return repo.modificar(tx, actual.id, persona);
+        const poliza = await polizas.obligatoria(tx, socio, { bloquear: true });
+        await asignarTitular(tx, poliza.socio, datos.persona_id);
+        return { socio: poliza.socio };
     });
 }
 
-function eliminar(id) {
+function eliminar(socio, id, datos) {
+    const valorMes = nuevoValor(datos);
     return transaccion(async (tx) => {
-        const actual = await obligatoria(tx, id);
-        if (actual.titular) throw new ErrorNegocio('No se puede eliminar al titular. Primero asigne otro.', 409);
-        await repo.eliminar(tx, actual.id);
-        return actual;
+        const poliza = await polizas.obligatoria(tx, socio, { bloquear: true });
+        const gente = await repo.porSocio(tx, poliza.socio);
+        const persona = gente.find((p) => p.id === v.entero(id, 'El número de la persona'));
+        if (!persona) throw new ErrorNegocio('Esa persona ya no está en la póliza.', 404);
+        if (gente.length === 1) throw new ErrorNegocio('No se puede eliminar a la única persona de la póliza.', 409);
+        if (persona.titular) {
+            if (v.vacio(datos.nuevo_titular_id)) throw new ErrorNegocio('Elija quién será el nuevo titular.', 409);
+            if (Number(datos.nuevo_titular_id) === persona.id) throw new ErrorNegocio('El nuevo titular debe ser otra persona.');
+            await asignarTitular(tx, poliza.socio, datos.nuevo_titular_id);
+        }
+        await repo.eliminar(tx, persona.id);
+        await polizas.cambiarValorMes(tx, poliza.socio, valorMes);
+        return persona;
     });
 }
 
-module.exports = { validarPersona, agregar, modificar, eliminar };
+module.exports = { validarPersona, agregar, modificarEnPoliza, cambiarTitular, eliminar };

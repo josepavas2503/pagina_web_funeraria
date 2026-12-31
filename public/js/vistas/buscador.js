@@ -1,18 +1,18 @@
 // Buscador de pólizas por socio o por documento. Lo usan pólizas y colillas.
 // Si el documento está en varias pólizas, abre una ventana para elegir una.
 import { api } from '../api.js';
-import { html, fecha, alEnviar, alHacerClic, abrirDialogo, etiquetaEstado } from '../ui.js';
+import { html, fecha, alEnviar, alHacerClic, abrirDialogo, etiquetaEstado, selector } from '../ui.js';
 
 const MODOS = {
     socio: { titulo: 'Socio', campo: 'Número de socio', nada: 'No existe una póliza con ese número de socio.' },
     documento: { titulo: 'Documento', campo: 'Número de documento', nada: 'Ese documento no está en ninguna póliza.' },
 };
 
-// alElegir recibe el resumen de la póliza; alLimpiar se llama cuando empieza otra búsqueda.
-export function buscadorPoliza(contenedor, { alElegir, alLimpiar }) {
+// alElegir recibe el resumen de la póliza; alLimpiar se llama cuando empieza otra búsqueda,
+// y puedeLimpiar permite detenerla, por ejemplo si hay cambios sin guardar.
+export function buscadorPoliza(contenedor, { alElegir, alLimpiar, puedeLimpiar = () => true }) {
     contenedor.innerHTML = html`<form class="buscador">
-        <fieldset class="selector"><legend>Buscar por</legend>${Object.entries(MODOS).map(([id, m], i) => html`
-            <label><input type="radio" name="por" value="${id}" ${i === 0 ? html`checked` : ''}><span>${m.titulo}</span></label>`)}</fieldset>
+        ${selector('por', 'Buscar por', { socio: MODOS.socio.titulo, documento: MODOS.documento.titulo })}
         <label class="valor"><span></span><input name="valor" inputmode="numeric" autocomplete="off" required></label>
         <button class="btn-guardar">Buscar</button></form>`;
     const form = contenedor.querySelector('form');
@@ -23,9 +23,9 @@ export function buscadorPoliza(contenedor, { alElegir, alLimpiar }) {
         ajustar();
         form.valor.value = '';
         form.valor.focus();
-        alLimpiar();
     });
     alEnviar(form, async ({ por, valor }) => {
+        if (!puedeLimpiar()) return;
         alLimpiar();
         const lista = await api.polizas.buscar(por, valor.trim());
         if (!lista.length) throw new Error(MODOS[por].nada);
