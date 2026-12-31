@@ -10,6 +10,8 @@ Node.js + Express, PostgreSQL y un bucket S3 para los PDF. Corre en Railway.
 | Precios de las subas, fecha límite, ciudad | `src/config/reglas.js` |
 | Cómo se calcula un pago | `src/modulos/colillas/cobro.js` |
 | Cómo se reparte la liquidación | `src/modulos/liquidacion/totales.js` |
+| Colores y letras de toda la página | `public/css/styles.css`, al comienzo |
+| El buscador por socio o documento | `public/js/vistas/buscador.js` |
 | Una pantalla | `public/js/vistas/` |
 | Las tablas | un archivo nuevo en `src/db/migraciones/` |
 

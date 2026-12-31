@@ -1,13 +1,12 @@
 import { api } from '../api.js';
-import { html, pesos, fecha, tabla, pestanas, avisar, alEnviar, alHacerClic, abrirDialogo } from '../ui.js';
+import { html, pesos, fecha, tabla, pestanas, avisar, alEnviar, alHacerClic, abrirDialogo, etiquetaEstado } from '../ui.js';
+import { buscadorPoliza } from './buscador.js';
 import { pestanaArchivos } from './archivos.js';
 import { tablaColillas } from './colillas.js';
 
 // ---------- Consultar y modificar ----------
 function consultar(c) {
-    c.innerHTML = html`<h3>Consultar Póliza</h3>
-        <form class="form-group"><input name="texto" placeholder="N° de Socio o Documento" aria-label="N° de Socio o Documento" required>
-        <button class="btn-guardar">Buscar</button></form><div id="resultado"></div>`;
+    c.innerHTML = html`<h2>Consultar póliza</h2><div id="buscador"></div><div id="resultado"></div>`;
     const resultado = c.querySelector('#resultado');
     let actual;
 
@@ -17,18 +16,12 @@ function consultar(c) {
     }
     const recargar = async (mensaje) => { await abrir(actual.poliza.socio); avisar(mensaje); };
 
-    alEnviar(c.querySelector('form'), async ({ texto }) => {
-        resultado.innerHTML = '';
-        const lista = await api.polizas.buscar(texto.trim());
-        if (!lista.length) throw new Error('No se encontraron pólizas con ese socio o documento.');
-        if (lista.length === 1) return abrir(lista[0].socio);
-        resultado.innerHTML = html`<p>Hay ${lista.length} pólizas. Elija una:</p>
-            <div class="opciones">${lista.map((p) => html`<button class="btn-small" data-accion="abrir" data-socio="${p.socio}">
-                Póliza N° ${p.socio} · ${p.titular || 'sin titular'}</button>`)}</div>`;
+    buscadorPoliza(c.querySelector('#buscador'), {
+        alLimpiar: () => { resultado.innerHTML = ''; },
+        alElegir: ({ socio }) => abrir(socio),
     });
 
     alHacerClic(resultado, {
-        abrir: ({ socio }) => abrir(socio),
         editarPoliza: () => abrirDialogo(camposPoliza(actual.poliza), async (datos) => {
             await api.polizas.modificar(actual.poliza.socio, datos);
             await recargar('Póliza modificada.');
@@ -56,8 +49,7 @@ function consultar(c) {
 
 function detalle({ poliza, personas, ultimo_pago: pago, al_dia: alDia }) {
     return html`<div class="info-box">
-        <h4>Póliza N° ${poliza.socio}
-            ${alDia === null ? '' : html`<span class="etiqueta ${alDia ? 'bien' : 'mal'}">${alDia ? 'Al día' : 'Vencida'}</span>`}</h4>
+        <h4>Póliza N° ${poliza.socio} ${etiquetaEstado(alDia)}</h4>
         <p><b>Teléfono:</b> ${poliza.telefono || '—'} | <b>Valor mes:</b> ${pesos(poliza.valor_mes)}</p>
         <p><b>Nota:</b> ${poliza.nota || 'Sin notas'}</p>
         <p><b>Último pago:</b> ${pago
@@ -106,7 +98,7 @@ const filaPersona = (primera) => html`<fieldset class="persona"><legend>${primer
     ${primera ? '' : html`<button type="button" class="btn-danger" data-accion="quitar">Quitar</button>`}</fieldset>`;
 
 function crear(c) {
-    c.innerHTML = html`<h3>Crear Póliza y Pago de Apertura</h3>
+    c.innerHTML = html`<h2>Crear póliza y pago de apertura</h2>
         <form class="crud-form ancho"><div class="grid-2">
             <label>N° de socio <input type="number" name="socio" min="1" required></label>
             <label>Valor mes <input type="number" name="valor_mes" min="1" step="1" required></label>
@@ -137,7 +129,7 @@ function crear(c) {
 export default {
     id: 'polizas',
     titulo: 'Pólizas',
-    dibujar: (c) => pestanas(c, [
+    dibujar: (c) => pestanas(c, 'Pólizas', [
         { titulo: 'Consultar y modificar', dibujar: consultar },
         { titulo: 'Crear póliza', dibujar: crear },
         pestanaArchivos('polizas'),

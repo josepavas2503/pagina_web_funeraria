@@ -19,7 +19,7 @@ const u = encodeURIComponent;
 
 export const api = {
     polizas: {
-        buscar: (texto) => pedir('GET', `/polizas?buscar=${u(texto)}`),
+        buscar: (por, valor) => pedir('GET', `/polizas?${por}=${u(valor)}`),
         consultar: (socio) => pedir('GET', `/polizas/${u(socio)}`),
         crear: (datos) => pedir('POST', '/polizas', datos),
         modificar: (socio, datos) => pedir('PUT', `/polizas/${u(socio)}`, datos),

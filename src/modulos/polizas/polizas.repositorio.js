@@ -11,14 +11,20 @@ async function obligatoria(q, socio, { bloquear = false } = {}) {
     return rows[0];
 }
 
-// Busca por número de socio o por el documento de cualquiera de sus personas.
-const buscar = async (q, texto) => (await q.query(
-    `SELECT po.*, t.nombre AS titular
-     FROM polizas po
-     LEFT JOIN LATERAL (SELECT nombre FROM personas WHERE socio = po.socio AND titular LIMIT 1) t ON true
-     WHERE po.socio::text = $1
-        OR EXISTS (SELECT 1 FROM personas pe WHERE pe.socio = po.socio AND pe.documento = $1)
-     ORDER BY po.socio`, [texto])).rows;
+// Resumen de cada póliza para elegirla: titular, quién coincide con el documento y hasta cuándo está paga.
+const RESUMEN = `
+    SELECT po.socio, po.valor_mes, po.telefono, t.nombre AS titular, t.documento AS documento_titular,
+           u.fecha_hasta AS paga_hasta
+    FROM polizas po
+    LEFT JOIN LATERAL (SELECT nombre, documento FROM personas WHERE socio = po.socio AND titular LIMIT 1) t ON true
+    LEFT JOIN LATERAL (SELECT max(fecha_hasta) AS fecha_hasta FROM colillas WHERE socio = po.socio) u ON true`;
+
+const buscarPorSocio = async (q, socio) => (await q.query(`${RESUMEN} WHERE po.socio = $1`, [socio])).rows;
+
+// Una persona puede estar en varias pólizas: devuelve todas.
+const buscarPorDocumento = async (q, documento) => (await q.query(
+    `${RESUMEN} WHERE EXISTS (SELECT 1 FROM personas pe WHERE pe.socio = po.socio AND pe.documento = $1)
+     ORDER BY po.socio`, [documento])).rows;
 
 async function crear(q, p) {
     const columnas = ['socio', 'valor_mes', 'usuario', 'telefono', 'nota', ...COLUMNAS_SUBA];
@@ -41,4 +47,4 @@ function actualizarPrecio(q, socio, valorMes, aplicadas) {
         [socio, valorMes, ...COLUMNAS_SUBA.map((c) => Boolean(aplicadas[c]))]);
 }
 
-module.exports = { obligatoria, buscar, crear, modificar, cambiarValorMes, actualizarPrecio };
+module.exports = { obligatoria, buscarPorSocio, buscarPorDocumento, crear, modificar, cambiarValorMes, actualizarPrecio };
