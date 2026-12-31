@@ -1,1 +1,46 @@
-# pagina_web_funeraria
+# Página web de la funeraria
+
+Administra pólizas, personas, colillas de pago, facturas de caja, gastos y liquidación.
+Node.js + Express, PostgreSQL y un bucket S3 para los PDF. Corre en Railway.
+
+## Dónde cambiar cada cosa
+
+| Quiero cambiar... | Archivo |
+|---|---|
+| Precios de las subas, fecha límite, ciudad | `src/config/reglas.js` |
+| Cómo se calcula un pago | `src/modulos/colillas/cobro.js` |
+| Cómo se reparte la liquidación | `src/modulos/liquidacion/totales.js` |
+| Una pantalla | `public/js/vistas/` |
+| Las tablas | un archivo nuevo en `src/db/migraciones/` |
+
+Cada módulo de `src/modulos/` separa tres cosas: `rutas` (las direcciones), `servicio` (las reglas)
+y `repositorio` (el SQL). La lista de módulos está en `src/app.js`.
+
+## Agregar la suba 2027
+
+1. Crear `src/db/migraciones/003_suba_2027.sql` con `ALTER TABLE polizas ADD COLUMN suba_2027 boolean;`
+2. Agregar la línea de la suba en `SUBAS`, en `src/config/reglas.js`, y mover `FECHA_LIMITE_POLIZA_NUEVA`.
+
+Las migraciones se aplican solas al iniciar, una vez cada una. No edite una que ya se aplicó: cree otra.
+
+## Variables de entorno
+
+| Variable | Para qué |
+|---|---|
+| `DATABASE_URL` | Conexión a PostgreSQL |
+| `AWS_S3_BUCKET_NAME`, `AWS_ENDPOINT_URL`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Bucket de los PDF |
+| `CLAVE_LIQUIDACION_JEFE1`, `CLAVE_LIQUIDACION_JEFE2` | Sin las dos no se puede liquidar |
+| `DATABASE_SSL=false` | Solo para una base local sin SSL |
+
+Nunca escriba claves en el código.
+
+## Correr y probar
+
+```
+npm ci
+npm start
+npm test
+```
+
+`npm test` prueba los cálculos. Para probar también la API, defina `TEST_DATABASE_URL` con una base
+**local y vacía**: se borra en cada corrida.

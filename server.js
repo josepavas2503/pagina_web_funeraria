@@ -1,19 +1,19 @@
-const express = require('express');
-const path = require('path');
-const apiRoutes = require('./src/routes/api');
+const { crearApp } = require('./src/app');
+const { env } = require('./src/config/env');
+const { migrar } = require('./src/db/migrar');
 
-const app = express();
-const PORT = process.env.PORT || 3000;
+async function iniciar() {
+    if (env.databaseUrl) {
+        await migrar();
+    } else {
+        console.warn('DATABASE_URL no está definida: la página abre, pero sin datos.');
+    }
+    crearApp().listen(env.puerto, '0.0.0.0', () => {
+        console.log(`Servidor ejecutándose en el puerto ${env.puerto}`);
+    });
+}
 
-// Habilitar lectura de JSON en el cuerpo de las peticiones (Vital para el CRUD)
-app.use(express.json());
-
-// Servir la carpeta public (Vistas)
-app.use(express.static(path.join(__dirname, 'public')));
-
-// Enlazar las rutas API (Controladores de S3 y Base de datos)
-app.use('/api', apiRoutes);
-
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Servidor ejecutándose en el puerto ${PORT}`);
+iniciar().catch((error) => {
+    console.error('No se pudo iniciar el servidor:', error);
+    process.exit(1);
 });

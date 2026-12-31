@@ -1,13 +1,9 @@
 const { S3Client } = require('@aws-sdk/client-s3');
+const { env } = require('./env');
 
-const s3 = new S3Client({
-    region: process.env.AWS_REGION || 'auto',
-    endpoint: process.env.S3_ENDPOINT || 'https://t3.storageapi.dev',
+module.exports = new S3Client({
+    region: env.s3.region,
+    endpoint: env.s3.endpoint,
     forcePathStyle: true,
-    credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
-    }
+    credentials: { accessKeyId: env.s3.accessKeyId || '', secretAccessKey: env.s3.secretAccessKey || '' },
 });
-
-module.exports = s3;

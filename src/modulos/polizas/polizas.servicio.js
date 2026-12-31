@@ -1,0 +1,77 @@
+const { db, transaccion } = require('../../db/conexion');
+const { SUBAS, FECHA_LIMITE_POLIZA_NUEVA } = require('../../config/reglas');
+const { ErrorNegocio } = require('../../compartido/errores');
+const v = require('../../compartido/validar');
+const { hoy } = require('../../compartido/fechas');
+const personas = require('../personas/personas.repositorio');
+const { validarPersona } = require('../personas/personas.servicio');
+const colillas = require('../colillas/colillas.servicio');
+const colillasRepo = require('../colillas/colillas.repositorio');
+const { calcularCobro } = require('../colillas/cobro');
+const repo = require('./polizas.repositorio');
+
+const TODAS_LAS_SUBAS = Object.fromEntries(SUBAS.map((s) => [s.columna, true]));
+
+// Crea la póliza, sus personas (la primera es la titular) y el pago de apertura.
+// Con fecha_desde se registra una póliza antigua, a la que sí se le cobran las subas.
+function crear(datos) {
+    const poliza = {
+        socio: v.entero(datos.socio, 'El número de socio'),
+        valor_mes: v.dinero(datos.valor_mes, 'El valor del mes'),
+        usuario: v.texto(datos.usuario, 'El usuario'),
+        telefono: v.textoOpcional(datos.telefono),
+        nota: v.textoOpcional(datos.nota),
+    };
+    const meses = v.entero(datos.meses, 'Los meses', { max: 120 });
+    const antigua = !v.vacio(datos.fecha_desde);
+    const desde = antigua ? v.fecha(datos.fecha_desde, 'La fecha desde') : hoy();
+    const afiliacion = antigua ? (v.fechaOpcional(datos.fecha_afiliacion, 'La fecha de afiliación') || desde) : hoy();
+    const lista = v.lista(datos.personas, 'Personas')
+        .map((p, i) => validarPersona({ ...p, titular: i === 0 }, afiliacion));
+
+    const cobro = calcularCobro({
+        valorMes: poliza.valor_mes, personas: lista.length, desde, meses,
+        aplicadas: antigua ? {} : TODAS_LAS_SUBAS,
+    });
+    if (cobro.hasta >= FECHA_LIMITE_POLIZA_NUEVA) {
+        throw new ErrorNegocio(`El pago llega hasta ${cobro.hasta}, y debe terminar antes de ${FECHA_LIMITE_POLIZA_NUEVA}.`);
+    }
+
+    return transaccion(async (tx) => {
+        await repo.crear(tx, poliza);
+        for (const persona of lista) await personas.crear(tx, poliza.socio, persona);
+        const colilla = await colillas.registrar(tx, {
+            ...cobro, socio: poliza.socio, desde, usuario: poliza.usuario,
+            concepto: `Pago inicial (${meses} mes(es)) - Póliza ${poliza.socio}`,
+        });
+        return { socio: poliza.socio, colilla };
+    });
+}
+
+async function consultar(socio) {
+    const poliza = await repo.obligatoria(db, socio);
+    const [gente, pagos] = await Promise.all([
+        personas.porSocio(db, poliza.socio), colillasRepo.porSocio(db, poliza.socio),
+    ]);
+    const ultimo = pagos[0] || null;
+    return {
+        poliza, personas: gente, ultimo_pago: ultimo,
+        al_dia: ultimo?.fecha_hasta ? ultimo.fecha_hasta >= hoy() : null,
+    };
+}
+
+const buscar = (texto) => repo.buscar(db, v.texto(texto, 'El socio o documento'));
+
+function modificar(socio, datos) {
+    return transaccion(async (tx) => {
+        const actual = await repo.obligatoria(tx, socio, { bloquear: true });
+        return repo.modificar(tx, {
+            socio: actual.socio,
+            valor_mes: v.dinero(datos.valor_mes, 'El valor del mes'),
+            telefono: v.textoOpcional(datos.telefono),
+            nota: v.textoOpcional(datos.nota),
+        });
+    });
+}
+
+module.exports = { crear, consultar, buscar, modificar };
