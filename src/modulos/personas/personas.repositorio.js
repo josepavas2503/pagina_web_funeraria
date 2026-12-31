@@ -5,8 +5,6 @@ const valores = (p) => CAMPOS.map((c) => p[c]);
 const porSocio = async (q, socio) => (await q.query(
     'SELECT * FROM personas WHERE socio = $1 ORDER BY titular DESC NULLS LAST, id', [socio])).rows;
 
-const porId = async (q, id) => (await q.query('SELECT * FROM personas WHERE id = $1', [id])).rows[0];
-
 const contarVivas = async (q, socio) => (await q.query(
     'SELECT count(*)::int AS n FROM personas WHERE socio = $1 AND fallecio IS NOT TRUE', [socio])).rows[0].n;
 
@@ -19,6 +17,7 @@ const modificar = async (q, id, p) => (await q.query(
     [id, ...valores(p)])).rows[0];
 
 const quitarTitular = (q, socio) => q.query('UPDATE personas SET titular = false WHERE socio = $1 AND titular', [socio]);
+const hacerTitular = (q, id) => q.query('UPDATE personas SET titular = true WHERE id = $1', [id]);
 const eliminar = (q, id) => q.query('DELETE FROM personas WHERE id = $1', [id]);
 
-module.exports = { porSocio, porId, contarVivas, crear, modificar, quitarTitular, eliminar };
+module.exports = { porSocio, contarVivas, crear, modificar, quitarTitular, hacerTitular, eliminar };

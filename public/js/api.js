@@ -22,12 +22,13 @@ export const api = {
         buscar: (por, valor) => pedir('GET', `/polizas?${por}=${u(valor)}`),
         consultar: (socio) => pedir('GET', `/polizas/${u(socio)}`),
         crear: (datos) => pedir('POST', '/polizas', datos),
+        cotizar: (datos) => pedir('POST', '/polizas/cotizar', datos),
         modificar: (socio, datos) => pedir('PUT', `/polizas/${u(socio)}`, datos),
+        cambiarTitular: (socio, id) => pedir('PUT', `/polizas/${u(socio)}/titular`, { persona_id: id }),
     },
     personas: {
         agregar: (socio, datos) => pedir('POST', `/polizas/${u(socio)}/personas`, datos),
-        modificar: (id, datos) => pedir('PUT', `/personas/${u(id)}`, datos),
-        eliminar: (id) => pedir('DELETE', `/personas/${u(id)}`),
+        eliminar: (socio, id, datos) => pedir('DELETE', `/polizas/${u(socio)}/personas/${u(id)}`, datos),
     },
     colillas: {
         deSocio: (socio) => pedir('GET', `/polizas/${u(socio)}/colillas`),

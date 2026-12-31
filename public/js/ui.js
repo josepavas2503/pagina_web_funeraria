@@ -61,11 +61,16 @@ export function tabla(columnas, filas, vacio = 'No hay registros.') {
         : html`<tr><td colspan="${columnas.length}">${vacio}</td></tr>`}</tbody></table></div>`;
 }
 
+// Botones para elegir una opción: { valor: 'Texto' }. La primera queda marcada.
+export const selector = (nombre, titulo, opciones) => html`<fieldset class="selector"><legend>${titulo}</legend>
+    ${Object.entries(opciones).map(([valor, texto], i) => html`<label><input type="radio" name="${nombre}" value="${valor}"
+        ${i === 0 ? html`checked` : ''}><span>${texto}</span></label>`)}</fieldset>`;
+
 // Abre un formulario encima de la página. guardar recibe los datos; si falla, queda abierto.
-export function abrirDialogo(contenido, guardar) {
+export function abrirDialogo(contenido, guardar, textoBoton = 'Guardar') {
     const d = document.getElementById('dialogo');
     d.innerHTML = html`<form class="crud-form">${contenido}
-        <div class="acciones">${guardar ? html`<button class="btn-success">Guardar</button>` : ''}
+        <div class="acciones">${guardar ? html`<button class="btn-success">${textoBoton}</button>` : ''}
         <button type="button" class="btn-small" data-cerrar>${guardar ? 'Cancelar' : 'Cerrar'}</button></div></form>`;
     d.querySelector('[data-cerrar]').onclick = () => d.close();
     alEnviar(d.querySelector('form'), async (datos, form) => { await guardar?.(datos, form); d.close(); });

@@ -12,6 +12,7 @@ Node.js + Express, PostgreSQL y un bucket S3 para los PDF. Corre en Railway.
 | Cómo se reparte la liquidación | `src/modulos/liquidacion/totales.js` |
 | Colores y letras de toda la página | `public/css/styles.css`, al comienzo |
 | El buscador por socio o documento | `public/js/vistas/buscador.js` |
+| Qué casillas de una póliza se pueden modificar | `public/js/vistas/poliza-consultar.js` y `EDITABLES` en `personas.servicio.js` |
 | Una pantalla | `public/js/vistas/` |
 | Las tablas | un archivo nuevo en `src/db/migraciones/` |
 
