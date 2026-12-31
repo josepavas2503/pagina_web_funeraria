@@ -22,6 +22,7 @@ test('API completa', { skip: local ? false : 'defina TEST_DATABASE_URL con una b
         CREATE TABLE gastos (id integer PRIMARY KEY, valor real, concepto text, usuario text, fecha date, liquidado boolean);
         CREATE TABLE saldo (id integer PRIMARY KEY, id_tipo text, concepto text, valor real, saldo real, usuario text, liquidado boolean);
         INSERT INTO polizas VALUES (1, 20000, NULL, NULL, 'ana', '300', NULL);
+        INSERT INTO polizas VALUES (90, 1, true, true), (91, 1, true, false);
         INSERT INTO personas VALUES (7, 1, 'María <b>Ruiz</b>', '111', '1950-05-01', '2020-01-01', true, true, NULL, NULL, NULL);`);
     await migrar();
     await migrar(); // repetirla no hace nada
@@ -37,6 +38,11 @@ test('API completa', { skip: local ? false : 'defina TEST_DATABASE_URL con una b
         return { estado: r.status, datos: await r.json() };
     };
     const saldoActual = async () => (await pedir('GET', '/api/liquidacion')).datos.totales.saldo;
+
+    await t.test('las columnas de suba por año pasan a una sola', async () => {
+        const { rows } = await db.query('SELECT socio, suba FROM polizas ORDER BY socio');
+        assert.deepEqual(rows.map((p) => p.suba), ['', '2025,2026', '2025']);
+    });
 
     await t.test('los datos existentes se conservan y se pueden usar', async () => {
         const [encontrada] = (await pedir('GET', '/api/polizas?documento=111')).datos;
@@ -117,7 +123,7 @@ test('API completa', { skip: local ? false : 'defina TEST_DATABASE_URL con una b
         assert.equal((await pedir('POST', '/api/polizas', datos)).estado, 409);
         const { personas, poliza } = (await pedir('GET', '/api/polizas/2')).datos;
         assert.deepEqual(personas.map((p) => [p.titular, p.mayor_70]), [[true, true], [false, false]]);
-        assert.deepEqual([poliza.suba_2025, poliza.suba_2026], [true, false]);
+        assert.equal(poliza.suba, '2025');
         const sinPersonas = await pedir('POST', '/api/polizas', { ...datos, socio: 3, personas: [{ nombre: '' }] });
         assert.equal(sinPersonas.estado, 400);
         const lejos = await pedir('POST', '/api/polizas', { ...datos, socio: 3, fecha_desde: undefined, meses: 24 });
@@ -133,6 +139,17 @@ test('API completa', { skip: local ? false : 'defina TEST_DATABASE_URL con una b
         // El documento 5 es de Ana; no existe el socio 5.
         assert.equal((await pedir('GET', '/api/polizas?socio=5')).datos.length, 0);
         assert.equal((await pedir('GET', '/api/polizas?socio=abc')).estado, 400);
+    });
+
+    await t.test('fallecidos', async () => {
+        const datos = { nombre: 'Pedro', documento: '7.001', tipo_servicio: 'Velación', fecha_fallecimiento: '2026-11-02' };
+        const { datos: f, estado } = await pedir('POST', '/api/fallecidos', datos);
+        assert.equal(estado, 201);
+        assert.equal((await pedir('PUT', `/api/fallecidos/${f.id}`, { ...datos, lugar: 'La Unión' })).datos.lugar, 'La Unión');
+        assert.deepEqual((await pedir('GET', '/api/fallecidos?documento=7001')).datos.map((x) => x.id), [f.id]);
+        assert.equal((await pedir('GET', '/api/fallecidos')).datos.length, 1);
+        assert.equal((await pedir('POST', '/api/fallecidos', { ...datos, fecha_fallecimiento: '2999-01-01' })).estado, 400);
+        assert.equal((await pedir('PUT', '/api/fallecidos/999', datos)).estado, 404);
     });
 
     await t.test('facturas y abonos', async () => {

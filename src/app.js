@@ -10,6 +10,7 @@ const MODULOS = [
     require('./modulos/facturas/facturas.rutas'),
     require('./modulos/gastos/gastos.rutas'),
     require('./modulos/liquidacion/liquidacion.rutas'),
+    require('./modulos/fallecidos/fallecidos.rutas'),
     require('./modulos/archivos/archivos.rutas'),
 ];
 

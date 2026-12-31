@@ -24,7 +24,7 @@ async function prepararCobro(q, socio, datos, { bloquear = false } = {}) {
     if (cantidad === 0) throw new ErrorNegocio('La póliza no tiene personas registradas.');
     if (!poliza.valor_mes) throw new ErrorNegocio('La póliza no tiene valor mensual. Modifíquela antes de cobrar.');
     const cobro = calcularCobro({
-        valorMes: Number(poliza.valor_mes), personas: cantidad, desde, meses, aplicadas: poliza,
+        valorMes: Number(poliza.valor_mes), personas: cantidad, desde, meses, suba: poliza.suba,
     });
     return { socio: poliza.socio, meses, desde, valor_mes: Number(poliza.valor_mes), ...cobro };
 }
@@ -44,10 +44,10 @@ function crear(socio, datos) {
 }
 
 // Guarda la colilla, el movimiento de saldo y las subas. También la usa la creación de pólizas.
-async function registrar(tx, { socio, desde, hasta, total, valorMesNuevo, aplicadas, usuario, concepto }) {
+async function registrar(tx, { socio, desde, hasta, total, valorMesNuevo, suba, usuario, concepto }) {
     const colilla = await repo.crear(tx, { socio, valor: total, desde, hasta, usuario });
     await saldo.registrarMovimiento(tx, { tipo: 'COLILLA', id: colilla.id, concepto, valor: total, usuario });
-    await polizas.actualizarPrecio(tx, socio, valorMesNuevo, aplicadas);
+    await polizas.actualizarPrecio(tx, socio, valorMesNuevo, suba);
     return colilla;
 }
 
