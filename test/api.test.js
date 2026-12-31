@@ -39,7 +39,7 @@ test('API completa', { skip: local ? false : 'defina TEST_DATABASE_URL con una b
     const saldoActual = async () => (await pedir('GET', '/api/liquidacion')).datos.totales.saldo;
 
     await t.test('los datos existentes se conservan y se pueden usar', async () => {
-        const [encontrada] = (await pedir('GET', '/api/polizas?buscar=111')).datos;
+        const [encontrada] = (await pedir('GET', '/api/polizas?documento=111')).datos;
         assert.equal(encontrada.socio, 1);
         const titular = await pedir('PUT', '/api/personas/7', { nombre: 'María', documento: '111', fecha_nacimiento: '1950-05-01', titular: true });
         assert.equal(titular.datos.titular, true);
@@ -87,6 +87,16 @@ test('API completa', { skip: local ? false : 'defina TEST_DATABASE_URL con una b
         const lejos = await pedir('POST', '/api/polizas', { ...datos, socio: 3, fecha_desde: undefined, meses: 24 });
         assert.match(lejos.datos.error, /debe terminar antes/);
         assert.equal((await pedir('GET', '/api/polizas/3')).estado, 404);
+    });
+
+    await t.test('buscar por socio o por documento, también si está en varias pólizas', async () => {
+        await pedir('POST', '/api/polizas/2/personas', { nombre: 'Luis', documento: '222' });
+        const lista = (await pedir('GET', '/api/polizas?documento=2.22')).datos;
+        assert.deepEqual(lista.map((p) => [p.socio, p.titular]), [[1, 'Luis'], [2, 'Ana']]);
+        assert.deepEqual((await pedir('GET', '/api/polizas?socio=2')).datos.map((p) => p.socio), [2]);
+        // El documento 5 es de Ana; no existe el socio 5.
+        assert.equal((await pedir('GET', '/api/polizas?socio=5')).datos.length, 0);
+        assert.equal((await pedir('GET', '/api/polizas?socio=abc')).estado, 400);
     });
 
     await t.test('facturas y abonos', async () => {

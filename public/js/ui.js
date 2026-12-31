@@ -57,7 +57,7 @@ export function alHacerClic(contenedor, acciones) {
 export function tabla(columnas, filas, vacio = 'No hay registros.') {
     return html`<div class="tabla-scroll"><table class="data-table">
         <thead><tr>${columnas.map((c) => html`<th>${c}</th>`)}</tr></thead>
-        <tbody>${filas.length ? filas.map((f) => html`<tr>${f.map((c) => html`<td>${c}</td>`)}</tr>`)
+        <tbody>${filas.length ? filas.map((f) => html`<tr>${f.map((c, i) => html`<td data-titulo="${columnas[i]}">${c}</td>`)}</tr>`)
         : html`<tr><td colspan="${columnas.length}">${vacio}</td></tr>`}</tbody></table></div>`;
 }
 
@@ -73,21 +73,26 @@ export function abrirDialogo(contenido, guardar) {
     return d;
 }
 
+export const etiquetaEstado = (alDia) => (alDia === null
+    ? html`<span class="etiqueta">Sin pagos</span>`
+    : html`<span class="etiqueta ${alDia ? 'bien' : 'mal'}">${alDia ? 'Al día' : 'Vencida'}</span>`);
+
 // Pestañas internas de una vista: { titulo, dibujar(contenedor) }
-export function pestanas(contenedor, lista) {
-    contenedor.innerHTML = html`<div class="sub-nav">${lista.map((p, i) => html`<button data-i="${i}">${p.titulo}</button>`)}</div>
+export function pestanas(contenedor, titulo, lista) {
+    contenedor.innerHTML = html`<h1>${titulo}</h1><div class="sub-nav">${lista.map((p, i) => html`<button data-i="${i}">${p.titulo}</button>`)}</div>
         <section class="panel"></section>`;
-    const abrir = (i) => {
+    const abrir = (i, ...datos) => {
         contenedor.querySelectorAll('.sub-nav button').forEach((b, n) => b.classList.toggle('active', n === i));
         const panel = document.createElement('section'); // nuevo, para no acumular eventos
         panel.className = 'panel';
         contenedor.querySelector('.panel').replaceWith(panel);
-        intentar(null, () => lista[i].dibujar(panel));
+        intentar(null, () => lista[i].dibujar(panel, ...datos));
     };
     contenedor.querySelector('.sub-nav').addEventListener('click', (e) => {
         if (e.target.dataset.i) abrir(Number(e.target.dataset.i));
     });
     abrir(0);
+    return abrir;
 }
 
 export function descargarCsv(nombre, columnas, filas) {

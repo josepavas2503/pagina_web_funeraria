@@ -60,7 +60,13 @@ async function consultar(socio) {
     };
 }
 
-const buscar = (texto) => repo.buscar(db, v.texto(texto, 'El socio o documento'));
+// Se busca por socio o por documento, nunca por los dos: un mismo número puede ser ambas cosas.
+async function buscar({ socio, documento }) {
+    const lista = v.vacio(documento)
+        ? await repo.buscarPorSocio(db, v.entero(socio, 'El número de socio'))
+        : await repo.buscarPorDocumento(db, String(documento).replace(/[.\s]/g, ''));
+    return lista.map((p) => ({ ...p, al_dia: p.paga_hasta ? p.paga_hasta >= hoy() : null }));
+}
 
 function modificar(socio, datos) {
     return transaccion(async (tx) => {

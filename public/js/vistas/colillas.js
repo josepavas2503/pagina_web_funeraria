@@ -1,77 +1,137 @@
 import { api } from '../api.js';
-import { html, pesos, fecha, tabla, pestanas, avisar, alEnviar, alHacerClic } from '../ui.js';
+import { html, pesos, fecha, tabla, pestanas, avisar, alEnviar, alHacerClic, intentar, etiquetaEstado } from '../ui.js';
 import { pestanaArchivos } from './archivos.js';
+import { buscadorPoliza } from './buscador.js';
 
-export const tablaColillas = (lista) => tabla(['N°', 'Póliza', 'Fecha de pago', 'Valor', 'Período', 'Usuario'],
-    lista.map((x) => [x.id, x.socio, fecha(x.fecha), pesos(x.valor), `${fecha(x.fecha_desde)} a ${fecha(x.fecha_hasta)}`, x.usuario]),
-    'No hay pagos registrados.');
+const COLUMNAS = {
+    'N°': (x) => x.id,
+    Póliza: (x) => x.socio,
+    Desde: (x) => fecha(x.fecha_desde),
+    Hasta: (x) => fecha(x.fecha_hasta),
+    Valor: (x) => html`<b>${pesos(x.valor)}</b>`,
+    Recibió: (x) => x.usuario,
+    'Fecha de pago': (x) => fecha(x.fecha),
+};
 
-function crear(c) {
-    c.innerHTML = html`<h3>Registrar Pago</h3>
-        <form class="crud-form"><div class="grid-2">
-            <label>N° de socio <input type="number" name="socio" min="1" required></label>
-            <label>Meses que paga <input type="number" name="meses" min="1" value="1" required></label></div>
-        <label>Paga desde (solo si la póliza no tiene pagos) <input type="date" name="fecha_desde"></label>
-        <button class="btn-small">Calcular valor</button></form><div id="cobro"></div>`;
-    const caja = c.querySelector('#cobro');
-    const form = c.querySelector('form');
-    form.addEventListener('input', () => { caja.innerHTML = ''; }); // lo calculado ya no corresponde
-
-    alEnviar(form, async (datos) => {
-        const cobro = await api.colillas.cotizar(datos.socio, datos);
-        caja.innerHTML = html`<div class="info-box"><h4>Póliza N° ${cobro.socio}: ${pesos(cobro.total)}</h4>
-            <p>Del ${fecha(cobro.desde)} al ${fecha(cobro.hasta)} (${cobro.meses} mes(es)).</p>
-            ${cobro.valorMesNuevo === cobro.valor_mes ? '' : html`<p class="alerta">Se aplica la suba anual: el mes pasa de
-                ${pesos(cobro.valor_mes)} a ${pesos(cobro.valorMesNuevo)}.</p>`}
-            <form class="form-group"><input name="usuario" placeholder="Usuario que recibe" aria-label="Usuario que recibe" required>
-            <button class="btn-guardar">Registrar pago</button></form></div>`;
-        alEnviar(caja.querySelector('form'), async ({ usuario }) => {
-            const colilla = await api.colillas.crear(datos.socio, { ...datos, usuario, total_esperado: cobro.total });
-            crear(c);
-            avisar(`Colilla ${colilla.id} registrada por ${pesos(colilla.valor)}.`);
-        });
-    });
+export function tablaColillas(lista, { conPoliza = false } = {}) {
+    const columnas = Object.keys(COLUMNAS).filter((c) => conPoliza || c !== 'Póliza');
+    return tabla(columnas, lista.map((x) => columnas.map((c) => COLUMNAS[c](x))), 'No hay pagos registrados.');
 }
 
-function consultar(c) {
-    c.innerHTML = html`<h3>Consultar Colillas por Socio</h3>
-        <form class="form-group"><input type="number" name="socio" min="1" placeholder="N° de Socio" aria-label="N° de Socio" required>
-        <button class="btn-guardar">Buscar historial</button></form><div id="resultado"></div>`;
+const ficha = (p) => html`<div class="ficha"><div><h3>Póliza ${p.socio} ${etiquetaEstado(p.al_dia)}</h3>
+        <p>${p.titular || 'Sin titular asignado'}${p.documento_titular ? ` · ${p.documento_titular}` : ''}</p></div>
+    <dl><div><dt>Valor mes</dt><dd>${pesos(p.valor_mes)}</dd></div>
+        <div><dt>Paga hasta</dt><dd>${fecha(p.paga_hasta)}</dd></div></dl></div>`;
+
+// ---------- Historial de pagos, por socio o por documento ----------
+function consultar(c, irACrear) {
+    c.innerHTML = html`<h2>Historial de pagos</h2><div id="buscador"></div><div id="resultado"></div>`;
     const resultado = c.querySelector('#resultado');
-    const mostrar = async (socio) => {
-        resultado.innerHTML = '';
-        const lista = await api.colillas.deSocio(socio);
-        resultado.innerHTML = html`${tablaColillas(lista)}${lista.length > 1
-            ? html`<button class="btn-danger" data-accion="eliminar" data-socio="${socio}" data-id="${lista[0].id}">Eliminar último pago</button>` : ''}`;
-    };
-    alEnviar(c.querySelector('form'), ({ socio }) => mostrar(socio));
+    let poliza;
+
+    async function mostrar(socio) {
+        const [[resumen], lista] = await Promise.all([api.polizas.buscar('socio', socio), api.colillas.deSocio(socio)]);
+        poliza = resumen;
+        resultado.innerHTML = html`${ficha(poliza)}${tablaColillas(lista)}
+            <div class="acciones"><button class="btn-guardar" data-accion="pagar">Registrar pago</button>
+            ${lista.length > 1 ? html`<button class="btn-danger" data-accion="eliminar" data-id="${lista[0].id}">Eliminar último pago</button>` : ''}</div>`;
+    }
+    buscadorPoliza(c.querySelector('#buscador'), {
+        alLimpiar: () => { resultado.innerHTML = ''; },
+        alElegir: ({ socio }) => mostrar(socio),
+    });
     alHacerClic(resultado, {
-        eliminar: async ({ socio, id }) => {
-            const usuario = prompt(`Se eliminará la colilla ${id} de la póliza ${socio} y se restará del saldo.\n\nEscriba su usuario para confirmar:`);
+        pagar: () => irACrear(poliza),
+        eliminar: async ({ id }) => {
+            const usuario = prompt(`Se eliminará la colilla ${id} de la póliza ${poliza.socio} y se restará del saldo.\n\nEscriba su usuario para confirmar:`);
             if (!usuario) return;
-            const borrada = await api.colillas.eliminarUltima(socio, { usuario, id_esperado: id });
-            await mostrar(socio);
+            const borrada = await api.colillas.eliminarUltima(poliza.socio, { usuario, id_esperado: id });
+            await mostrar(poliza.socio);
             avisar(`Colilla ${borrada.id} eliminada. Se restaron ${pesos(borrada.valor)} del saldo.`);
         },
     });
 }
 
-function recientes(c) {
-    c.innerHTML = html`<h3>Pagos Recientes</h3>
-        <form class="form-group"><label>Últimos meses <input type="number" name="meses" min="1" max="24" value="1" required></label>
-        <button class="btn-guardar">Ver</button></form><div id="resultado"></div>`;
-    alEnviar(c.querySelector('form'), async ({ meses }) => {
-        c.querySelector('#resultado').innerHTML = tablaColillas(await api.colillas.recientes(meses));
+// ---------- Crear colilla ----------
+function crear(c, polizaElegida) {
+    c.innerHTML = html`<h2>Crear colilla</h2><div id="buscador"></div><div id="resultado"></div>`;
+    const resultado = c.querySelector('#resultado');
+    const elegir = (poliza) => formularioPago(resultado, poliza, () => crear(c));
+    buscadorPoliza(c.querySelector('#buscador'), {
+        alLimpiar: () => { resultado.innerHTML = ''; },
+        alElegir: elegir,
     });
+    if (polizaElegida) elegir(polizaElegida);
+}
+
+function formularioPago(c, poliza, alTerminar) {
+    c.innerHTML = html`${ficha(poliza)}<form class="crud-form pago"><div class="grid-2">
+            <label>Meses que paga <input type="number" name="meses" min="1" max="120" value="1" required></label>
+            <label>Usuario que recibe <input name="usuario" required></label>
+            ${poliza.paga_hasta ? '' : html`<label>Paga desde <input type="date" name="fecha_desde" required></label>`}</div>
+        <div class="total" aria-live="polite"></div>
+        <button class="btn-guardar" disabled>Registrar pago</button></form>`;
+    const form = c.querySelector('form');
+    const total = form.querySelector('.total');
+    const boton = form.querySelector('.btn-guardar');
+    let cobro = null;
+    let turno = 0;
+
+    // El valor se calcula en el servidor cada vez que cambian los meses.
+    async function calcular() {
+        const mio = ++turno;
+        cobro = null;
+        boton.disabled = true;
+        total.innerHTML = '';
+        if (!form.meses.value || (form.fecha_desde && !form.fecha_desde.value)) return;
+        const datos = { meses: form.meses.value, fecha_desde: form.fecha_desde?.value };
+        const resultado = await intentar(null, () => api.colillas.cotizar(poliza.socio, datos));
+        if (mio !== turno || !resultado) return; // ya se pidió otro cálculo
+        cobro = resultado;
+        boton.disabled = false;
+        total.innerHTML = html`<span>Total a pagar</span><strong>${pesos(cobro.total)}</strong>
+            <span>Del ${fecha(cobro.desde)} al ${fecha(cobro.hasta)}</span>
+            ${cobro.valorMesNuevo === cobro.valor_mes ? '' : html`<p class="alerta">Se aplica la suba anual: el mes pasa de
+                ${pesos(cobro.valor_mes)} a ${pesos(cobro.valorMesNuevo)}.</p>`}`;
+    }
+    let espera;
+    form.addEventListener('input', (e) => {
+        if (e.target.name === 'usuario') return;
+        cobro = null;
+        boton.disabled = true;
+        clearTimeout(espera);
+        espera = setTimeout(calcular, 250);
+    });
+    alEnviar(form, async (datos) => {
+        if (!cobro) return;
+        const colilla = await api.colillas.crear(poliza.socio, { ...datos, total_esperado: cobro.total });
+        alTerminar();
+        avisar(`Colilla ${colilla.id} registrada por ${pesos(colilla.valor)}. Paga hasta el ${fecha(colilla.fecha_hasta)}.`);
+    });
+    return calcular();
+}
+
+// ---------- Pagos recientes ----------
+async function recientes(c) {
+    c.innerHTML = html`<h2>Pagos recientes</h2>
+        <form class="buscador"><label class="valor">Últimos meses <input type="number" name="meses" min="1" max="24" value="1" required></label>
+        <button class="btn-guardar">Ver</button></form><div id="resultado"></div>`;
+    const mostrar = async (meses) => {
+        c.querySelector('#resultado').innerHTML = tablaColillas(await api.colillas.recientes(meses), { conPoliza: true });
+    };
+    alEnviar(c.querySelector('form'), ({ meses }) => mostrar(meses));
+    await mostrar(1);
 }
 
 export default {
     id: 'colillas',
     titulo: 'Colillas',
-    dibujar: (c) => pestanas(c, [
-        { titulo: 'Registrar pago', dibujar: crear },
-        { titulo: 'Consultar y eliminar', dibujar: consultar },
-        { titulo: 'Pagos recientes', dibujar: recientes },
-        pestanaArchivos('colillas'),
-    ]),
+    dibujar(c) {
+        const abrir = pestanas(c, 'Colillas', [
+            { titulo: 'Historial de pagos', dibujar: (panel) => consultar(panel, (poliza) => abrir(1, poliza)) },
+            { titulo: 'Crear colilla', dibujar: crear },
+            { titulo: 'Pagos recientes', dibujar: recientes },
+            pestanaArchivos('colillas'),
+        ]);
+    },
 };

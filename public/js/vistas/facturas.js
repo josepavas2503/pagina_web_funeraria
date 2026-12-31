@@ -7,7 +7,7 @@ const filaUnidad = html`<div class="unidad"><label>Descripción <input data-camp
     <button type="button" class="btn-danger" data-accion="quitar">Quitar</button></div>`;
 
 function crear(c) {
-    c.innerHTML = html`<h3>Crear Factura de Caja</h3><form class="crud-form ancho"><div class="grid-2">
+    c.innerHTML = html`<h2>Crear factura</h2><form class="crud-form ancho"><div class="grid-2">
             <label>Nombre del comprador <input name="nombre" required></label>
             <label>Documento <input name="documento" inputmode="numeric" required></label>
             <label>Teléfono <input name="telefono"></label>
@@ -37,7 +37,7 @@ function crear(c) {
 }
 
 async function cartera(c) {
-    c.innerHTML = html`<h3>Cartera y Abonos</h3>
+    c.innerHTML = html`<h2>Cartera y abonos</h2>
         <form class="form-group"><input name="documento" placeholder="Documento (vacío: todas las deudas)" aria-label="Documento">
         <button class="btn-guardar">Buscar</button></form><div id="resultado"></div>`;
     const resultado = c.querySelector('#resultado');
@@ -80,7 +80,7 @@ async function cartera(c) {
 export default {
     id: 'facturas',
     titulo: 'Facturas',
-    dibujar: (c) => pestanas(c, [
+    dibujar: (c) => pestanas(c, 'Facturas de caja', [
         { titulo: 'Cartera y abonos', dibujar: cartera },
         { titulo: 'Crear factura', dibujar: crear },
     ]),

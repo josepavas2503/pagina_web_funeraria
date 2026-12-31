@@ -4,7 +4,7 @@ import { html, pesos, fecha, tabla, pestanas, avisar, alEnviar, alHacerClic } fr
 const RESPONSABLES = { funeraria: 'Funeraria', jefe1: 'Jefe 1', jefe2: 'Jefe 2' };
 
 function crear(c) {
-    c.innerHTML = html`<h3>Asentar Gasto</h3><form class="crud-form">
+    c.innerHTML = html`<h2>Asentar gasto</h2><form class="crud-form">
         <label>Concepto <input name="concepto" required></label>
         <label>Valor <input type="number" name="valor" min="1" step="1" required></label>
         <label>¿De quién es el gasto? <select name="responsable">
@@ -19,7 +19,7 @@ function crear(c) {
 }
 
 async function revisar(c) {
-    c.innerHTML = html`<h3>Gastos sin Revisar</h3><div id="lista"></div>`;
+    c.innerHTML = html`<h2>Gastos sin revisar</h2><div id="lista"></div>`;
     const caja = c.querySelector('#lista');
     const mostrar = async () => {
         const lista = await api.gastos.sinRevisar();
@@ -35,7 +35,7 @@ async function revisar(c) {
 export default {
     id: 'gastos',
     titulo: 'Gastos',
-    dibujar: (c) => pestanas(c, [
+    dibujar: (c) => pestanas(c, 'Gastos', [
         { titulo: 'Asentar gasto', dibujar: crear },
         { titulo: 'Revisar gastos', dibujar: revisar },
     ]),

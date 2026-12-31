@@ -6,7 +6,7 @@ const descargar = (movimientos) => descargarCsv('liquidacion.csv', ['N°', 'Fech
 
 async function dibujar(c) {
     const { totales: t, movimientos } = await api.liquidacion.consultar();
-    c.innerHTML = html`<section class="panel"><h3>Liquidación</h3>
+    c.innerHTML = html`<h1>Liquidación</h1><section class="panel">
         <div class="info-box"><h4>Saldo sin liquidar: ${pesos(t.saldo)}</h4>
         <p><b>Jefe 1:</b> ${pesos(t.jefe1)} (gastos ${pesos(t.gastos_jefe1)})</p>
         <p><b>Jefe 2:</b> ${pesos(t.jefe2)} (gastos ${pesos(t.gastos_jefe2)})</p>
