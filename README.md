@@ -1,6 +1,6 @@
 # Página web de la funeraria
 
-Administra pólizas, personas, colillas de pago, facturas de caja, gastos y liquidación.
+Administra pólizas, personas, colillas de pago, facturas de caja, gastos, liquidación y fallecidos.
 Node.js + Express, PostgreSQL y un bucket S3 para los PDF. Corre en Railway.
 
 ## Dónde cambiar cada cosa
@@ -21,8 +21,8 @@ y `repositorio` (el SQL). La lista de módulos está en `src/app.js`.
 
 ## Agregar la suba 2027
 
-1. Crear `src/db/migraciones/003_suba_2027.sql` con `ALTER TABLE polizas ADD COLUMN suba_2027 boolean;`
-2. Agregar la línea de la suba en `SUBAS`, en `src/config/reglas.js`, y mover `FECHA_LIMITE_POLIZA_NUEVA`.
+Agregar una línea en `SUBAS`, en `src/config/reglas.js`, y mover `FECHA_LIMITE_POLIZA_NUEVA`.
+La base no cambia: la columna `suba` de cada póliza guarda los años ya aplicados, por ejemplo `2025,2026`.
 
 Las migraciones se aplican solas al iniciar, una vez cada una. No edite una que ya se aplicó: cree otra.
 

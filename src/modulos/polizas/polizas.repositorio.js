@@ -1,8 +1,5 @@
-const { SUBAS } = require('../../config/reglas');
 const { ErrorNegocio } = require('../../compartido/errores');
 const v = require('../../compartido/validar');
-
-const COLUMNAS_SUBA = SUBAS.map((s) => s.columna); // vienen de reglas.js, nunca del usuario
 
 async function obligatoria(q, socio, { bloquear = false } = {}) {
     const numero = v.entero(socio, 'El número de socio');
@@ -27,11 +24,9 @@ const buscarPorDocumento = async (q, documento) => (await q.query(
      ORDER BY po.socio`, [documento])).rows;
 
 async function crear(q, p) {
-    const columnas = ['socio', 'valor_mes', 'usuario', 'telefono', 'nota', ...COLUMNAS_SUBA];
-    const valores = [p.socio, p.valor_mes, p.usuario, p.telefono, p.nota, ...COLUMNAS_SUBA.map(() => false)];
     const { rowCount } = await q.query(
-        `INSERT INTO polizas (${columnas.join(', ')}) VALUES (${valores.map((_, i) => `$${i + 1}`).join(', ')})
-         ON CONFLICT (socio) DO NOTHING`, valores);
+        `INSERT INTO polizas (socio, valor_mes, usuario, telefono, nota) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (socio) DO NOTHING`, [p.socio, p.valor_mes, p.usuario, p.telefono, p.nota]);
     if (rowCount === 0) throw new ErrorNegocio(`Ya existe la póliza ${p.socio}.`, 409);
 }
 
@@ -41,10 +36,8 @@ const modificar = async (q, p) => (await q.query(
 
 const cambiarValorMes = (q, socio, valor) => q.query('UPDATE polizas SET valor_mes = $2 WHERE socio = $1', [socio, valor]);
 
-function actualizarPrecio(q, socio, valorMes, aplicadas) {
-    const cambios = COLUMNAS_SUBA.map((c, i) => `, ${c} = $${i + 3}`).join('');
-    return q.query(`UPDATE polizas SET valor_mes = $2${cambios} WHERE socio = $1`,
-        [socio, valorMes, ...COLUMNAS_SUBA.map((c) => Boolean(aplicadas[c]))]);
-}
+// suba: los años ya aplicados, p. ej. '2025,2026'.
+const actualizarPrecio = (q, socio, valorMes, suba) => q.query(
+    'UPDATE polizas SET valor_mes = $2, suba = $3 WHERE socio = $1', [socio, valorMes, suba]);
 
 module.exports = { obligatoria, buscarPorSocio, buscarPorDocumento, crear, modificar, cambiarValorMes, actualizarPrecio };

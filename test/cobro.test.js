@@ -30,7 +30,7 @@ test('el cobro coincide con las funciones originales', () => {
                 for (const meses of [1, 2, 6, 12, 30]) {
                     const base = { valorMes: 20000, personas: 4, desde, meses };
                     const esperado = original({ ...base, suba25, suba26 });
-                    const real = calcularCobro({ ...base, aplicadas: { suba_2025: suba25, suba_2026: suba26 } });
+                    const real = calcularCobro({ ...base, suba: [suba25 && '2025', suba26 && '2026'].filter(Boolean).join(',') });
                     assert.deepEqual([real.total, real.valorMesNuevo], [esperado.total, esperado.nuevo], JSON.stringify({ desde, meses, suba25, suba26 }));
                     casos++;
                 }
@@ -38,6 +38,14 @@ test('el cobro coincide con las funciones originales', () => {
         }
     }
     assert.ok(casos > 2000);
+});
+
+test('la suba guarda los años aplicados', () => {
+    const cobrar = (desde, suba) => calcularCobro({ valorMes: 20000, personas: 1, desde, meses: 1, suba }).suba;
+    assert.equal(cobrar('2024-06-01', ''), '');
+    assert.equal(cobrar('2025-06-01', null), '2025');
+    assert.equal(cobrar('2026-06-01', '2025'), '2025,2026');
+    assert.equal(cobrar('2026-06-01', ' 2025, 2026 '), '2025,2026');
 });
 
 test('fechas: fin de mes, edad y validación', () => {

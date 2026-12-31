@@ -10,7 +10,7 @@ const colillasRepo = require('../colillas/colillas.repositorio');
 const { calcularCobro } = require('../colillas/cobro');
 const repo = require('./polizas.repositorio');
 
-const TODAS_LAS_SUBAS = Object.fromEntries(SUBAS.map((s) => [s.columna, true]));
+const TODAS_LAS_SUBAS = SUBAS.map((s) => s.anio).join(',');
 
 // Pago de apertura. Con fecha_desde es una póliza antigua, a la que sí se le cobran las subas.
 function calcularApertura(datos, cantidadPersonas) {
@@ -21,7 +21,7 @@ function calcularApertura(datos, cantidadPersonas) {
         personas: v.entero(cantidadPersonas, 'La cantidad de personas'),
         desde,
         meses: v.entero(datos.meses, 'Los meses', { max: 120 }),
-        aplicadas: antigua ? {} : TODAS_LAS_SUBAS,
+        suba: antigua ? '' : TODAS_LAS_SUBAS,
     });
     if (cobro.hasta >= FECHA_LIMITE_POLIZA_NUEVA) {
         throw new ErrorNegocio(`El pago llega hasta ${cobro.hasta}, y debe terminar antes de ${FECHA_LIMITE_POLIZA_NUEVA}.`);
